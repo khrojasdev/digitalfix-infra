@@ -46,8 +46,8 @@ report rearma su panel al arrancar).
 |---|---|---|---|---|---|---|---|
 | `digitalfix.ordenes.actividad` | 3 | 3 | delete | 7 días | `ordenId` | workorders | report (`report-tiempo-real`), BFF (`bff-panel-<host>`) |
 | `digitalfix.sla.alertas` | 3 | 3 | compact,delete | 30 días | `ordenId:tipo` | report | notify (`notify-avisos-sla`), BFF (`bff-panel-<host>`) |
-| `digitalfix.ordenes.actividad.DLT` | 3 | 3 | delete | 28 días | la original | report (errores) | revisión en Kafka UI |
-| `digitalfix.sla.alertas.DLT` | 3 | 3 | delete | 30 días | la original | notify (errores) | revisión en Kafka UI |
+| `digitalfix.ordenes.actividad.DLT` | 3 | 3 | delete | 14 días | la original | report (errores) | revisión en Kafka UI |
+| `digitalfix.sla.alertas.DLT` | 3 | 3 | delete | 14 días | la original | notify (errores) | revisión en Kafka UI |
 
 - **Particiones y clave.** Todos los eventos de una orden llevan la misma clave
   y caen en la misma partición: se leen en el orden en que ocurrieron. Con 3
