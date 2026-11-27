@@ -1,0 +1,212 @@
+{
+  "rabbit_version": "3.13",
+  "vhosts": [
+    {
+      "name": "/"
+    }
+  ],
+  "exchanges": [
+    {
+      "name": "ordenes.negocio.exchange",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "catalogo.stock.exchange",
+      "vhost": "/",
+      "type": "direct",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "usuarios.negocio.exchange",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "ordenes.auditoria.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "ordenes.auditoria.queue",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "ordenes.auditoria.dlq"
+      }
+    },
+    {
+      "name": "usuarios.auditoria.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "usuarios.auditoria.queue",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "usuarios.auditoria.dlq"
+      }
+    },
+    {
+      "name": "ordenes.reportes.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "ordenes.reportes.queue",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "ordenes.reportes.dlq"
+      }
+    },
+    {
+      "name": "ordenes.avisos.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "ordenes.avisos.queue",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "ordenes.avisos.dlq"
+      }
+    },
+    {
+      "name": "catalogo.stock.ordenes.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "catalogo.stock.ordenes.queue",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "catalogo.stock.ordenes.dlq"
+      }
+    },
+    {
+      "name": "notify.stock.dlq",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "notify.stock.queue",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-dead-letter-exchange": "",
+        "x-dead-letter-routing-key": "notify.stock.dlq"
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "ordenes.negocio.exchange",
+      "vhost": "/",
+      "destination": "ordenes.auditoria.queue",
+      "destination_type": "queue",
+      "routing_key": "ordenes.eventos.*",
+      "arguments": {}
+    },
+    {
+      "source": "usuarios.negocio.exchange",
+      "vhost": "/",
+      "destination": "usuarios.auditoria.queue",
+      "destination_type": "queue",
+      "routing_key": "usuarios.eventos.#",
+      "arguments": {}
+    },
+    {
+      "source": "ordenes.negocio.exchange",
+      "vhost": "/",
+      "destination": "ordenes.reportes.queue",
+      "destination_type": "queue",
+      "routing_key": "ordenes.eventos.*",
+      "arguments": {}
+    },
+    {
+      "source": "ordenes.negocio.exchange",
+      "vhost": "/",
+      "destination": "ordenes.avisos.queue",
+      "destination_type": "queue",
+      "routing_key": "ordenes.eventos.*",
+      "arguments": {}
+    },
+    {
+      "source": "ordenes.negocio.exchange",
+      "vhost": "/",
+      "destination": "catalogo.stock.ordenes.queue",
+      "destination_type": "queue",
+      "routing_key": "ordenes.eventos.asignada",
+      "arguments": {}
+    },
+    {
+      "source": "ordenes.negocio.exchange",
+      "vhost": "/",
+      "destination": "catalogo.stock.ordenes.queue",
+      "destination_type": "queue",
+      "routing_key": "ordenes.eventos.cancelada",
+      "arguments": {}
+    },
+    {
+      "source": "catalogo.stock.exchange",
+      "vhost": "/",
+      "destination": "notify.stock.queue",
+      "destination_type": "queue",
+      "routing_key": "stock.bajo-minimo",
+      "arguments": {}
+    }
+  ],
+  "policies": [
+    {
+      "vhost": "/",
+      "name": "digitalfix-espejo",
+      "pattern": "^(ordenes|usuarios|catalogo|notify)\\.",
+      "apply-to": "queues",
+      "priority": 0,
+      "definition": {
+        "ha-mode": "all",
+        "ha-sync-mode": "automatic"
+      }
+    }
+  ]
+}

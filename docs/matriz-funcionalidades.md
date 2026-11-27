@@ -172,3 +172,22 @@ dejar cerrados el despliegue de esta entrega y el autorizador del gateway.
 - **Órdenes y comentarios:** cambiar el estado de una orden con un comentario y abrir `/workorders/{id}`: el paso aparece en el historial, en Auditoría (filtro por orden) y en el aviso del cliente.
 - **Rol del tenant:** entrar con una cuenta que tenga el rol TECNICO en Entra y sin ficha: `APP_USER` queda con ese rol y su ficha de técnico se crea sola.
 - **Por rol:** el cliente ve solo sus órdenes en el panel y el listado; el técnico solo las asignadas.
+
+## Entrega EP5: streaming y casos borde
+
+| Funcionalidad | Componente | Evidencia |
+|---|---|---|
+| Cluster Kafka: 3 Zookeeper, 3 brokers con rack, RF 3, `min.insync.replicas=2`, Kafka UI | infra | `docker-compose-kafka.yml`, `compose/kafka/crear-topicos.sh` |
+| Productor Kafka idempotente con `acks=all`, después del commit | workorders | `KafkaActividadOrdenPublisher`, `KafkaActividadOrdenPublisherTest` |
+| Consumer group con reintentos, `ErrorHandlingDeserializer` y .DLT | report | `ActividadOrdenListener`, `KafkaStreamingConfig`, `KafkaActividadIntegracionTest` |
+| Panel en vivo y detector de SLA (tópico compactado) | report | `GET /api/reports/en-vivo`, `DetectorSlaTest` |
+| Avisos de SLA al supervisor (consumer group + .DLT) | notify | `AlertaSlaListener`, `GET /api/avisos/sla` |
+| Panel en vivo por SSE, filtrado por empresa y rol | bff + frontend | `GET /api/stream/panel`, `CanalEnVivoTest`, `panel-en-vivo` |
+| Administrador de Kafka: tópicos, configuración, particiones, consumer groups y lag | kafkaadmin | `KafkaAdminIntegracionTest`, pantalla *Mensajería* |
+| RabbitMQ en cluster con topología centralizada | infra | `docker-compose-datos.yml`, `compose/rabbitmq/definitions.json` |
+| Técnico libera la orden (POR_REASIGNAR) y reasignación en tránsito | workorders + frontend | `PUT /api/workorders/{id}/liberacion`, `CasosBordeTest` |
+| Cliente cancela su orden antes de que el técnico salga | workorders + bff + frontend | `CasosBordeTest`, `AuthorizationMatrixTests` |
+| Devolución de stock al cancelar, una sola vez | catalog | `ConsumoDeStockServiceTest`, migración V7 |
+| Control de concurrencia (409 si la orden cambió) | workorders + frontend | `@Version`, `CasosBordeTest.unCambioSobreUnaVersionViejaEs409` |
+| No desactivar técnicos con órdenes activas | workorders | `CasosBordeTest.noSeDesactivaUnTecnicoConOrdenesActivas` |
+

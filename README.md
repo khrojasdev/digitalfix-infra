@@ -14,7 +14,7 @@ los otros ocho repositorios se pueda levantar y probar.
 
 ## Tecnologías
 
-Docker, Docker Compose, Oracle XE, RabbitMQ, Kafka, Zookeeper, AWS EC2, AWS API Gateway
+Docker, Docker Compose, Oracle XE, RabbitMQ (cluster), Kafka (3 brokers + 3 Zookeeper), Kafka UI, AWS EC2, AWS API Gateway
 
 ## Integrantes
 
@@ -44,6 +44,22 @@ Copy-Item .env.example .env     # una sola vez, y pon tus claves
 Deja Oracle XE escuchando en `localhost:1521/XEPDB1` con cinco esquemas creados,
 uno por microservicio.
 
+## Levantar todo con Docker Compose
+
+```bash
+cp .env.example .env        # una sola vez, y cambia las claves
+docker compose up -d        # datos + Kafka + microservicios
+```
+
+`docker-compose.yml` incluye tres archivos que también se pueden levantar por separado
+(necesita Docker Compose 2.20 o superior):
+
+| Archivo | Qué levanta |
+|---|---|
+| `docker-compose-datos.yml` | Oracle XE y RabbitMQ en cluster (2 nodos) con su topología |
+| `docker-compose-kafka.yml` | 3 Zookeeper, 3 brokers de Kafka, creación de tópicos y Kafka UI (`:8090`) |
+| `docker-compose-backend.yml` | Los microservicios, el BFF y los administradores de RabbitMQ y Kafka |
+
 ## Documentación
 
 | Documento | Qué contiene |
@@ -51,6 +67,7 @@ uno por microservicio.
 | [`docs/arquitectura.md`](docs/arquitectura.md) | Componentes, flujo de una petición y despliegue |
 | [`docs/modelo-datos.md`](docs/modelo-datos.md) | Modelo de datos completo, tabla por tabla |
 | [`docs/diagrama-modelo-datos.md`](docs/diagrama-modelo-datos.md) | Los mismos esquemas como diagramas ER |
+| [`docs/streaming-y-mensajeria.md`](docs/streaming-y-mensajeria.md) | Kafka (3 Zookeeper, 3 brokers, tópicos, consumer groups, DLT, lag) y el cluster de RabbitMQ |
 
 ## Repositorios del proyecto
 
@@ -62,6 +79,8 @@ uno por microservicio.
 - [`ms-digitalfix-notify`](https://github.com/khrojasdev/ms-digitalfix-notify) — notificaciones
 - [`ms-digitalfix-report`](https://github.com/khrojasdev/ms-digitalfix-report) — reportería
 - [`ms-digitalfix-audit`](https://github.com/khrojasdev/ms-digitalfix-audit) — auditoría
+- [`ms-digitalfix-rabbitadmin`](https://github.com/khrojasdev/ms-digitalfix-rabbitadmin) — administrador de RabbitMQ
+- [`ms-digitalfix-kafkaadmin`](https://github.com/khrojasdev/ms-digitalfix-kafkaadmin) — administrador de Kafka
 - `digitalfix-infra` — **este**
 
 ## Configuración
