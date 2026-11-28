@@ -148,7 +148,7 @@ Qué mirar en la demo:
   y volumen propio (las colas durables y sus mensajes sobreviven a reinicios).
 - La topología completa (exchanges, colas, DLQ y bindings) está centralizada en
   `compose/rabbitmq/definitions.json`, que `rabbitmq-topologia` importa al
-  arrancar por la API de administración, más la política `ha-all` de espejado.
+  arrancar por la API de administración, más la política de espejado `digitalfix-espejo` (ha-mode all).
 - Exchanges: `ordenes.negocio.exchange` y `usuarios.negocio.exchange` (topic),
   `catalogo.stock.exchange` (direct). Cada cola tiene su `.dlq` por el exchange
   por defecto.
