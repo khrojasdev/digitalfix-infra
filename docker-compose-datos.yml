@@ -1,13 +1,36 @@
+# Datos y mensajería de DigitalFix: Oracle XE y el cluster de RabbitMQ.
+#
+#   docker compose -f docker-compose-datos.yml up -d
+#
+# Todo guarda sus datos en volúmenes con nombre: un reinicio, un `pull` o un
+# `down` + `up` conservan la base, las colas y los mensajes pendientes. Solo
+# `down -v` los borra, a propósito.
+
+x-rabbitmq: &rabbitmq
+  image: rabbitmq:3.13-management
+  restart: unless-stopped
+  environment: &rabbitmq-env
+    RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?Define RABBITMQ_USER en .env}
+    RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Define RABBITMQ_PASSWORD en .env}
+    RABBITMQ_ERLANG_COOKIE: ${RABBITMQ_ERLANG_COOKIE:?Define RABBITMQ_ERLANG_COOKIE en .env}
+  healthcheck:
+    test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+    interval: 10s
+    timeout: 10s
+    retries: 10
+
 services:
   oracle:
     image: gvenzl/oracle-xe:21-slim-faststart
     container_name: digitalfix-oracle
+    restart: unless-stopped
     ports:
       - "1521:1521"
     environment:
-      - ORACLE_PASSWORD=digitalfix
+      - ORACLE_PASSWORD=${ORACLE_PASSWORD:-digitalfix}
     volumes:
-      - ./init-oracle:/container-entrypoint-initdb.d
+      - oracle-datos:/opt/oracle/oradata
+      - ./compose/init-oracle:/container-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh"]
       interval: 10s
@@ -15,18 +38,54 @@ services:
       retries: 10
       start_period: 3m
 
-  rabbitmq:
-    image: rabbitmq:3-management
-    container_name: rabbitmq
+  # --- Cluster de RabbitMQ: dos nodos ---
+  # El hostname fijo es obligatorio: RabbitMQ nombra su carpeta de datos
+  # rabbit@<hostname>, y sin él cada contenedor nuevo empezaría vacío.
+  rabbitmq1:
+    <<: *rabbitmq
+    container_name: rabbitmq1
+    hostname: rabbitmq1
     ports:
       - "5672:5672"
       - "15672:15672"
+    volumes:
+      - rabbitmq1-datos:/var/lib/rabbitmq
+      - ./compose/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+
+  rabbitmq2:
+    <<: *rabbitmq
+    container_name: rabbitmq2
+    hostname: rabbitmq2
+    ports:
+      - "5673:5672"
+      - "15673:15672"
+    volumes:
+      - rabbitmq2-datos:/var/lib/rabbitmq
+      - ./compose/rabbitmq/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+    depends_on:
+      rabbitmq1:
+        condition: service_healthy
+
+  # Carga la topología centralizada (compose/rabbitmq/definitions.json) y termina.
+  rabbitmq-topologia:
+    image: curlimages/curl:8.8.0
+    container_name: rabbitmq-topologia
+    restart: "no"
+    depends_on:
+      rabbitmq1:
+        condition: service_healthy
+      rabbitmq2:
+        condition: service_healthy
     environment:
-      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
-      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
-      RABBITMQ_ERLANG_COOKIE: ${RABBITMQ_ERLANG_COOKIE}
-    healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
-      interval: 10s
-      timeout: 10s
-      retries: 10
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      RABBITMQ_MGMT_URL: http://rabbitmq1:15672
+    volumes:
+      - ./compose/rabbitmq/definitions.json:/definitions.json:ro
+      - ./compose/rabbitmq/importar-topologia.sh:/importar-topologia.sh:ro
+    entrypoint: ["sh", "/importar-topologia.sh"]
+
+volumes:
+  oracle-datos:
+  rabbitmq1-datos:
+  rabbitmq2-datos:

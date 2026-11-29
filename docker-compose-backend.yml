@@ -1,131 +1,159 @@
+# Microservicios de DigitalFix.
+#
+#   docker compose -f docker-compose-backend.yml up -d
+#
+# Necesita los datos (docker-compose-datos.yml) y Kafka (docker-compose-kafka.yml)
+# levantados desde la misma carpeta: así comparten la red del proyecto y los
+# nombres oracle, rabbitmq1, rabbitmq2, kafka1, kafka2 y kafka3 resuelven.
+# docker-compose.yml los levanta todos juntos.
+
+x-servicio: &servicio
+  restart: unless-stopped
+
+# Conexión a RabbitMQ: se pasa la lista de los dos nodos del cluster. Si uno
+# cae, el cliente se reconecta al otro (spring.rabbitmq.addresses tiene
+# prioridad sobre host/port del application.yml).
+x-rabbitmq: &rabbitmq
+  SPRING_RABBITMQ_ADDRESSES: rabbitmq1:5672,rabbitmq2:5672
+  RABBITMQ_USER: ${RABBITMQ_USER}
+  RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+
+# Kafka: los tres brokers por la red interna. Basta con que uno responda para
+# descubrir el resto del cluster.
+x-kafka: &kafka
+  KAFKA_BOOTSTRAP_SERVERS: kafka1:29092,kafka2:29092,kafka3:29092
+
 services:
   ms-usuarios:
+    <<: *servicio
     image: ${DOCKER_USER}/digitalfix-ms-usuarios:latest
     container_name: ms-usuarios
     ports:
       - "8081:8081"
     environment:
-      - JAVA_TOOL_OPTIONS=-Xmx300m
-      - SPRING_PROFILES_ACTIVE=local
-      - SPRING_DATASOURCE_URL=${DB_URL}
-      - ORACLE_USUARIOS_PASSWORD=${ORACLE_USUARIOS_PASSWORD}
-      - AZURE_TENANT_ID=${AZURE_TENANT_ID}
-      - RABBITMQ_HOST=${RABBITMQ_HOST}
-      - RABBITMQ_PORT=5672
-      - RABBITMQ_USER=${RABBITMQ_USER}
-      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
+      <<: *rabbitmq
+      JAVA_TOOL_OPTIONS: -Xmx300m
+      SPRING_PROFILES_ACTIVE: local
+      SPRING_DATASOURCE_URL: ${DB_URL}
+      ORACLE_USUARIOS_PASSWORD: ${ORACLE_USUARIOS_PASSWORD}
+      AZURE_TENANT_ID: ${AZURE_TENANT_ID}
 
   ms-catalog:
+    <<: *servicio
     image: ${DOCKER_USER}/digitalfix-ms-catalog:latest
     container_name: ms-catalog
     ports:
       - "8082:8082"
     environment:
-      - JAVA_TOOL_OPTIONS=-Xmx300m
-      - SPRING_PROFILES_ACTIVE=local
-      - SPRING_DATASOURCE_URL=${DB_URL}
-      - ORACLE_CATALOG_PASSWORD=${ORACLE_CATALOG_PASSWORD}
-      - AZURE_TENANT_ID=${AZURE_TENANT_ID}
-      - RABBITMQ_HOST=${RABBITMQ_HOST}
-      - RABBITMQ_PORT=5672
-      - RABBITMQ_USER=${RABBITMQ_USER}
-      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
+      <<: *rabbitmq
+      JAVA_TOOL_OPTIONS: -Xmx300m
+      SPRING_PROFILES_ACTIVE: local
+      SPRING_DATASOURCE_URL: ${DB_URL}
+      SPRING_DATASOURCE_PASSWORD: ${ORACLE_CATALOG_PASSWORD}
+      AZURE_TENANT_ID: ${AZURE_TENANT_ID}
 
   ms-workorders:
+    <<: *servicio
     image: ${DOCKER_USER}/digitalfix-ms-workorders:latest
     container_name: ms-workorders
     ports:
       - "8083:8083"
     environment:
-      - JAVA_TOOL_OPTIONS=-Xmx300m
-      - SPRING_PROFILES_ACTIVE=local
-      - SPRING_DATASOURCE_URL=${DB_URL}
-      - ORACLE_WORKORDERS_PASSWORD=${ORACLE_WORKORDERS_PASSWORD}
-      - AZURE_TENANT_ID=${AZURE_TENANT_ID}
-      - RABBITMQ_HOST=${RABBITMQ_HOST}
-      - RABBITMQ_PORT=5672
-      - RABBITMQ_USER=${RABBITMQ_USER}
-      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
+      <<: [*rabbitmq, *kafka]
+      JAVA_TOOL_OPTIONS: -Xmx300m
+      SPRING_PROFILES_ACTIVE: local
+      SPRING_DATASOURCE_URL: ${DB_URL}
+      ORACLE_WORKORDERS_PASSWORD: ${ORACLE_WORKORDERS_PASSWORD}
+      AZURE_TENANT_ID: ${AZURE_TENANT_ID}
 
   ms-report:
+    <<: *servicio
     image: ${DOCKER_USER}/digitalfix-ms-report:latest
     container_name: ms-report
     ports:
       - "8085:8085"
     environment:
-      - JAVA_TOOL_OPTIONS=-Xmx300m
-      - SPRING_PROFILES_ACTIVE=local
-      - SPRING_DATASOURCE_URL=${DB_URL}
-      - ORACLE_REPORT_PASSWORD=${ORACLE_REPORT_PASSWORD}
-      - AZURE_TENANT_ID=${AZURE_TENANT_ID}
-      - RABBITMQ_HOST=${RABBITMQ_HOST}
-      - RABBITMQ_PORT=5672
-      - RABBITMQ_USER=${RABBITMQ_USER}
-      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
+      <<: [*rabbitmq, *kafka]
+      JAVA_TOOL_OPTIONS: -Xmx300m
+      SPRING_PROFILES_ACTIVE: local
+      SPRING_DATASOURCE_URL: ${DB_URL}
+      ORACLE_REPORT_PASSWORD: ${ORACLE_REPORT_PASSWORD}
+      AZURE_TENANT_ID: ${AZURE_TENANT_ID}
 
   ms-audit:
+    <<: *servicio
     image: ${DOCKER_USER}/digitalfix-ms-audit:latest
     container_name: ms-audit
     ports:
       - "8086:8086"
     environment:
-      - JAVA_TOOL_OPTIONS=-Xmx300m
-      - SPRING_PROFILES_ACTIVE=local
-      - SPRING_DATASOURCE_URL=${DB_URL}
-      - ORACLE_AUDIT_PASSWORD=${ORACLE_AUDIT_PASSWORD}
-      - AZURE_TENANT_ID=${AZURE_TENANT_ID}
-      - RABBITMQ_HOST=${RABBITMQ_HOST}
-      - RABBITMQ_PORT=5672
-      - RABBITMQ_USER=${RABBITMQ_USER}
-      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
+      <<: *rabbitmq
+      JAVA_TOOL_OPTIONS: -Xmx300m
+      SPRING_PROFILES_ACTIVE: local
+      SPRING_DATASOURCE_URL: ${DB_URL}
+      ORACLE_AUDIT_PASSWORD: ${ORACLE_AUDIT_PASSWORD}
+      AZURE_TENANT_ID: ${AZURE_TENANT_ID}
 
   ms-notify:
+    <<: *servicio
     image: ${DOCKER_USER}/digitalfix-ms-notify:latest
     container_name: ms-notify
     ports:
       - "8087:8087"
     environment:
-      - JAVA_TOOL_OPTIONS=-Xmx300m
-      - SPRING_PROFILES_ACTIVE=local
-      # ms-notify escucha por defecto en 8084; se fija en 8087, que es el puerto
-      # publicado y el que usa el BFF (NOTIFY_URL)
-      - PUERTO=8087
-      - RABBITMQ_HOST=${RABBITMQ_HOST}
-      - RABBITMQ_PORT=5672
-      - RABBITMQ_USER=${RABBITMQ_USER}
-      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
+      <<: [*rabbitmq, *kafka]
+      JAVA_TOOL_OPTIONS: -Xmx300m
+      SPRING_PROFILES_ACTIVE: local
+      # ms-notify escucha por defecto en 8084; se fija en 8087, que es el
+      # puerto publicado y el que usa el BFF (NOTIFY_URL)
+      PUERTO: 8087
 
   ms-rabbitadmin:
+    <<: *servicio
     image: ${DOCKER_USER}/digitalfix-ms-rabbitadmin:latest
     container_name: ms-rabbitadmin
+    # Se administra por el BFF (/api/admin/rabbitmq, rol ADMIN). El puerto solo
+    # se publica en 127.0.0.1: alcanzable por un túnel SSH, no desde internet.
     ports:
-      - "8088:8088"
+      - "127.0.0.1:8088:8088"
     environment:
-      - JAVA_TOOL_OPTIONS=-Xmx300m
-      - SPRING_PROFILES_ACTIVE=local
-      # ms-rabbitadmin escucha por defecto en 8087; se alinea con el puerto publicado
-      - PUERTO=8088
-      - RABBITMQ_HOST=${RABBITMQ_HOST}
-      - RABBITMQ_PORT=5672
-      - RABBITMQ_USER=${RABBITMQ_USER}
-      - RABBITMQ_PASSWORD=${RABBITMQ_PASSWORD}
+      <<: *rabbitmq
+      JAVA_TOOL_OPTIONS: -Xmx300m
+      SPRING_PROFILES_ACTIVE: local
+      PUERTO: 8088
+
+  ms-kafkaadmin:
+    <<: *servicio
+    image: ${DOCKER_USER}/digitalfix-ms-kafkaadmin:latest
+    container_name: ms-kafkaadmin
+    # Se administra por el BFF (/api/admin/kafka, rol ADMIN). El puerto solo
+    # se publica en 127.0.0.1: alcanzable por un túnel SSH, no desde internet.
+    ports:
+      - "127.0.0.1:8089:8089"
+    environment:
+      <<: *kafka
+      JAVA_TOOL_OPTIONS: -Xmx256m
+      PUERTO: 8089
 
   ms-bff:
+    <<: *servicio
     image: ${DOCKER_USER}/digitalfix-ms-bff:latest
     container_name: ms-bff
     ports:
       - "8080:8080"
     environment:
-      - JAVA_TOOL_OPTIONS=-Xmx300m
-      - SPRING_PROFILES_ACTIVE=local
-      - USUARIOS_URL=http://ms-usuarios:8081
-      - CATALOGO_URL=http://ms-catalog:8082
-      - WORKORDERS_URL=http://ms-workorders:8083
-      - REPORTES_URL=http://ms-report:8085
-      - AUDITORIA_URL=http://ms-audit:8086
-      - NOTIFY_URL=http://ms-notify:8087
-      - RABBITADMIN_URL=http://ms-rabbitadmin:8088
-      - AZURE_TENANT_ID=${AZURE_TENANT_ID}
+      <<: *kafka
+      JAVA_TOOL_OPTIONS: -Xmx300m
+      SPRING_PROFILES_ACTIVE: local
+      USUARIOS_URL: http://ms-usuarios:8081
+      CATALOGO_URL: http://ms-catalog:8082
+      WORKORDERS_URL: http://ms-workorders:8083
+      REPORTES_URL: http://ms-report:8085
+      AUDITORIA_URL: http://ms-audit:8086
+      NOTIFY_URL: http://ms-notify:8087
+      RABBITADMIN_URL: http://ms-rabbitadmin:8088
+      KAFKAADMIN_URL: http://ms-kafkaadmin:8089
+      AZURE_TENANT_ID: ${AZURE_TENANT_ID}
     depends_on:
       - ms-usuarios
       - ms-catalog
@@ -134,3 +162,4 @@ services:
       - ms-audit
       - ms-notify
       - ms-rabbitadmin
+      - ms-kafkaadmin

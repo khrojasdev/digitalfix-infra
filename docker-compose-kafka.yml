@@ -1,0 +1,194 @@
+# Arquitectura Kafka de DigitalFix: 3 nodos Zookeeper, 3 brokers y Kafka UI.
+#
+#   docker compose -f docker-compose-kafka.yml up -d
+#
+# Zookeeper (ensamble de 3): guarda los metadatos del cluster (brokers vivos,
+# controlador, ISR de cada particion). Con 3 nodos tolera la caida de 1 sin
+# perder quorum (mayoria = 2).
+#
+# Brokers (3): guardan las particiones. Con factor de replicacion 3 y
+# min.insync.replicas = 2, un productor con acks=all sigue escribiendo aunque
+# caiga un broker, y ningun mensaje confirmado se pierde.
+#
+# Puertos:
+#   - Red interna de Docker: kafka1:29092, kafka2:29092, kafka3:29092
+#     (lo que usan los microservicios, variable KAFKA_BOOTSTRAP_SERVERS).
+#   - Desde el host: localhost:9092, 9093 y 9094 (o KAFKA_PUBLIC_HOST en el EC2).
+#   - Kafka UI: http://localhost:8090 (usuario y clave en .env).
+
+x-zookeeper: &zookeeper
+  image: confluentinc/cp-zookeeper:7.6.1
+  restart: unless-stopped
+  environment: &zookeeper-env
+    ZOOKEEPER_CLIENT_PORT: 2181
+    ZOOKEEPER_TICK_TIME: 2000
+    ZOOKEEPER_INIT_LIMIT: 5
+    ZOOKEEPER_SYNC_LIMIT: 2
+    ZOOKEEPER_SERVERS: zookeeper1:2888:3888;zookeeper2:2888:3888;zookeeper3:2888:3888
+    KAFKA_HEAP_OPTS: "-Xms128m -Xmx256m"
+  healthcheck:
+    test: ["CMD-SHELL", "timeout 8 zookeeper-shell localhost:2181 ls / 2>/dev/null | grep -q zookeeper"]
+    interval: 10s
+    timeout: 5s
+    retries: 10
+
+x-kafka: &kafka
+  image: confluentinc/cp-kafka:7.6.1
+  restart: unless-stopped
+  depends_on:
+    zookeeper1:
+      condition: service_healthy
+    zookeeper2:
+      condition: service_healthy
+    zookeeper3:
+      condition: service_healthy
+  environment: &kafka-env
+    KAFKA_ZOOKEEPER_CONNECT: zookeeper1:2181,zookeeper2:2181,zookeeper3:2181
+    KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNO:PLAINTEXT,EXTERNO:PLAINTEXT
+    KAFKA_INTER_BROKER_LISTENER_NAME: INTERNO
+    # Los tópicos se crean de forma explícita (kafka-init y los microservicios),
+    # nunca por accidente al publicar con un nombre mal escrito.
+    KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    KAFKA_NUM_PARTITIONS: 3
+    KAFKA_DEFAULT_REPLICATION_FACTOR: 3
+    KAFKA_MIN_INSYNC_REPLICAS: 2
+    KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+    KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+    KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+    KAFKA_UNCLEAN_LEADER_ELECTION_ENABLE: "false"
+    KAFKA_LOG_RETENTION_HOURS: 168
+    KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 3000
+    KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"
+  healthcheck:
+    test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:29092 >/dev/null 2>&1"]
+    interval: 15s
+    timeout: 10s
+    retries: 10
+    start_period: 30s
+
+services:
+  zookeeper1:
+    <<: *zookeeper
+    container_name: zookeeper1
+    hostname: zookeeper1
+    environment:
+      <<: *zookeeper-env
+      ZOOKEEPER_SERVER_ID: 1
+    volumes:
+      - zookeeper1-datos:/var/lib/zookeeper/data
+      - zookeeper1-log:/var/lib/zookeeper/log
+
+  zookeeper2:
+    <<: *zookeeper
+    container_name: zookeeper2
+    hostname: zookeeper2
+    environment:
+      <<: *zookeeper-env
+      ZOOKEEPER_SERVER_ID: 2
+    volumes:
+      - zookeeper2-datos:/var/lib/zookeeper/data
+      - zookeeper2-log:/var/lib/zookeeper/log
+
+  zookeeper3:
+    <<: *zookeeper
+    container_name: zookeeper3
+    hostname: zookeeper3
+    environment:
+      <<: *zookeeper-env
+      ZOOKEEPER_SERVER_ID: 3
+    volumes:
+      - zookeeper3-datos:/var/lib/zookeeper/data
+      - zookeeper3-log:/var/lib/zookeeper/log
+
+  kafka1:
+    <<: *kafka
+    container_name: kafka1
+    hostname: kafka1
+    ports:
+      - "9092:9092"
+    environment:
+      <<: *kafka-env
+      KAFKA_BROKER_ID: 1
+      KAFKA_BROKER_RACK: zona-a
+      KAFKA_LISTENERS: INTERNO://0.0.0.0:29092,EXTERNO://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: INTERNO://kafka1:29092,EXTERNO://${KAFKA_PUBLIC_HOST:-localhost}:9092
+    volumes:
+      - kafka1-datos:/var/lib/kafka/data
+
+  kafka2:
+    <<: *kafka
+    container_name: kafka2
+    hostname: kafka2
+    ports:
+      - "9093:9093"
+    environment:
+      <<: *kafka-env
+      KAFKA_BROKER_ID: 2
+      KAFKA_BROKER_RACK: zona-b
+      KAFKA_LISTENERS: INTERNO://0.0.0.0:29092,EXTERNO://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNO://kafka2:29092,EXTERNO://${KAFKA_PUBLIC_HOST:-localhost}:9093
+    volumes:
+      - kafka2-datos:/var/lib/kafka/data
+
+  kafka3:
+    <<: *kafka
+    container_name: kafka3
+    hostname: kafka3
+    ports:
+      - "9094:9094"
+    environment:
+      <<: *kafka-env
+      KAFKA_BROKER_ID: 3
+      KAFKA_BROKER_RACK: zona-c
+      KAFKA_LISTENERS: INTERNO://0.0.0.0:29092,EXTERNO://0.0.0.0:9094
+      KAFKA_ADVERTISED_LISTENERS: INTERNO://kafka3:29092,EXTERNO://${KAFKA_PUBLIC_HOST:-localhost}:9094
+    volumes:
+      - kafka3-datos:/var/lib/kafka/data
+
+  # Crea los tópicos con su configuración y termina. Es idempotente
+  # (--if-not-exists): se puede correr cuantas veces se quiera.
+  kafka-init:
+    image: confluentinc/cp-kafka:7.6.1
+    container_name: kafka-init
+    restart: "no"
+    depends_on:
+      kafka1:
+        condition: service_healthy
+      kafka2:
+        condition: service_healthy
+      kafka3:
+        condition: service_healthy
+    volumes:
+      - ./compose/kafka/crear-topicos.sh:/crear-topicos.sh:ro
+    entrypoint: ["bash", "/crear-topicos.sh"]
+    environment:
+      BOOTSTRAP: kafka1:29092,kafka2:29092,kafka3:29092
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.2
+    container_name: kafka-ui
+    restart: unless-stopped
+    ports:
+      - "8090:8080"
+    depends_on:
+      kafka1:
+        condition: service_healthy
+    environment:
+      KAFKA_CLUSTERS_0_NAME: digitalfix
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka1:29092,kafka2:29092,kafka3:29092
+      KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper1:2181,zookeeper2:2181,zookeeper3:2181
+      DYNAMIC_CONFIG_ENABLED: "false"
+      AUTH_TYPE: LOGIN_FORM
+      SPRING_SECURITY_USER_NAME: ${KAFKA_UI_USER:-admin}
+      SPRING_SECURITY_USER_PASSWORD: ${KAFKA_UI_PASSWORD:?Define KAFKA_UI_PASSWORD en .env}
+
+volumes:
+  zookeeper1-datos:
+  zookeeper1-log:
+  zookeeper2-datos:
+  zookeeper2-log:
+  zookeeper3-datos:
+  zookeeper3-log:
+  kafka1-datos:
+  kafka2-datos:
+  kafka3-datos:
