@@ -2,10 +2,10 @@
 #
 #   docker compose -f docker-compose-backend.yml up -d
 #
-# Necesita los datos (docker-compose-datos.yml) y Kafka (docker-compose-kafka.yml)
-# levantados desde la misma carpeta: así comparten la red del proyecto y los
-# nombres oracle, rabbitmq1, rabbitmq2, kafka1, kafka2 y kafka3 resuelven.
-# docker-compose.yml los levanta todos juntos.
+# Todo en el mismo host y la misma carpeta: los nombres oracle, rabbitmq1,
+# rabbitmq2 y kafka1..3 resuelven por la red del proyecto (valores por defecto).
+# Datos y Kafka en otro EC2: en .env pon la IP privada de ese host en DB_URL,
+# RABBITMQ_ADDRESSES y KAFKA_BOOTSTRAP_SERVERS (ver .env.example).
 
 x-servicio: &servicio
   restart: unless-stopped
@@ -14,14 +14,14 @@ x-servicio: &servicio
 # cae, el cliente se reconecta al otro (spring.rabbitmq.addresses tiene
 # prioridad sobre host/port del application.yml).
 x-rabbitmq: &rabbitmq
-  SPRING_RABBITMQ_ADDRESSES: rabbitmq1:5672,rabbitmq2:5672
+  SPRING_RABBITMQ_ADDRESSES: ${RABBITMQ_ADDRESSES:-rabbitmq1:5672,rabbitmq2:5672}
   RABBITMQ_USER: ${RABBITMQ_USER}
   RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
 
 # Kafka: los tres brokers por la red interna. Basta con que uno responda para
 # descubrir el resto del cluster.
 x-kafka: &kafka
-  KAFKA_BOOTSTRAP_SERVERS: kafka1:29092,kafka2:29092,kafka3:29092
+  KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka1:29092,kafka2:29092,kafka3:29092}
 
 services:
   ms-usuarios:
