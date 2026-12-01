@@ -22,6 +22,10 @@ x-rabbitmq: &rabbitmq
 # descubrir el resto del cluster.
 x-kafka: &kafka
   KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka1:29092,kafka2:29092,kafka3:29092}
+  # Interruptor de emergencia: con KAFKA_HABILITADO=false en el .env, workorders,
+  # report, notify y el BFF arrancan sin Kafka (sin panel en vivo ni alertas de
+  # SLA). Sirve para que la aplicacion siga en pie si el cluster no esta.
+  KAFKA_HABILITADO: ${KAFKA_HABILITADO:-true}
 
 services:
   ms-usuarios:
