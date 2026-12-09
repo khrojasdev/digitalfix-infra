@@ -154,3 +154,4 @@ Qué mirar en la demo:
   por defecto.
 - Los clientes reciben los dos nodos (`SPRING_RABBITMQ_ADDRESSES`): si uno cae se
   reconectan al otro.
+- Detalle del panel en vivo detrás de API Gateway (REST API con streaming): [streaming-en-aws.md](streaming-en-aws.md).
